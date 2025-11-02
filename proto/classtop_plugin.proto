@@ -1,0 +1,215 @@
+syntax = "proto3";
+
+package classtop.plugin;
+
+// ========== Plugin Registration ==========
+
+/**
+ * Plugin registration request
+ * Sent by plugin to register with ClassTop
+ */
+message PluginRegisterRequest {
+  string plugin_id = 1;          // Unique plugin identifier
+  string plugin_name = 2;         // Plugin display name
+  string version = 3;             // Plugin version
+  repeated string permissions = 4; // Requested permissions
+  bytes certificate = 5;          // Developer certificate (optional)
+}
+
+/**
+ * Plugin registration response
+ * Sent by ClassTop after successful registration
+ */
+message PluginRegisterResponse {
+  bool success = 1;               // Registration success status
+  string message = 2;             // Error message if failed
+  string session_token = 3;       // Session token for API calls
+  int64 expires_at = 4;           // Token expiration timestamp
+}
+
+// ========== API Calls ==========
+
+/**
+ * Generic API request
+ * Used for calling ClassTop APIs from plugins
+ */
+message PluginApiRequest {
+  string api_name = 1;            // API method name
+  bytes payload = 2;              // Request payload (JSON serialized)
+  map<string, string> metadata = 3; // Request metadata (auth token, etc.)
+  int64 timestamp = 4;            // Request timestamp
+}
+
+/**
+ * Generic API response
+ * Response from ClassTop API calls
+ */
+message PluginApiResponse {
+  bool success = 1;               // Request success status
+  string error_code = 2;          // Error code if failed
+  string error_message = 3;       // Error message if failed
+  bytes result = 4;               // Response data (JSON serialized)
+  int64 timestamp = 5;            // Response timestamp
+}
+
+// ========== Events ==========
+
+/**
+ * Event notification
+ * Sent from ClassTop to plugins (or between plugins)
+ */
+message PluginEvent {
+  string event_name = 1;          // Event name
+  bytes event_data = 2;           // Event data (JSON serialized)
+  int64 timestamp = 3;            // Event timestamp (Unix milliseconds)
+  string source_plugin_id = 4;    // Source plugin ID (empty for system events)
+  map<string, string> metadata = 5; // Event metadata
+}
+
+/**
+ * Event acknowledgment
+ * Sent by plugin to confirm event reception
+ */
+message PluginEventAck {
+  bool received = 1;              // Reception confirmation
+  string event_id = 2;            // Event ID being acknowledged
+}
+
+// ========== Lifecycle Management ==========
+
+/**
+ * Plugin lifecycle request
+ * Sent by ClassTop to control plugin lifecycle
+ */
+message PluginLifecycleRequest {
+  enum Action {
+    ENABLE = 0;                   // Enable plugin
+    DISABLE = 1;                  // Disable plugin
+    RELOAD = 2;                   // Reload plugin (hot reload)
+    SHUTDOWN = 3;                 // Shutdown plugin
+    SAVE_STATE = 4;               // Save plugin state
+    RESTORE_STATE = 5;            // Restore plugin state
+  }
+  Action action = 1;              // Lifecycle action
+  bytes state_data = 2;           // State data (for RESTORE_STATE)
+  map<string, string> options = 3; // Additional options
+}
+
+/**
+ * Plugin lifecycle response
+ * Response to lifecycle requests
+ */
+message PluginLifecycleResponse {
+  bool success = 1;               // Action success status
+  string message = 2;             // Error message if failed
+  bytes saved_state = 3;          // Saved state (for SAVE_STATE action)
+}
+
+// ========== Course Data Structures ==========
+
+/**
+ * Course information
+ */
+message Course {
+  int32 id = 1;                   // Course ID
+  string name = 2;                // Course name
+  string teacher = 3;             // Teacher name
+  string location = 4;            // Course location
+  string color = 5;               // Course color (hex)
+  string note = 6;                // Additional notes
+}
+
+/**
+ * Schedule entry information
+ */
+message ScheduleEntry {
+  int32 id = 1;                   // Schedule entry ID
+  int32 course_id = 2;            // Associated course ID
+  int32 day_of_week = 3;          // Day of week (1-7)
+  string start_time = 4;          // Start time (HH:MM)
+  string end_time = 5;            // End time (HH:MM)
+  repeated int32 weeks = 6;       // Applicable week numbers
+}
+
+/**
+ * Week information
+ */
+message WeekInfo {
+  int32 week = 1;                 // Current week number
+  string calculation_mode = 2;    // Calculation mode (auto/manual)
+  string semester_start_date = 3; // Semester start date (YYYY-MM-DD)
+}
+
+// ========== Shared Memory (C++ Plugins) ==========
+
+/**
+ * Shared memory notification
+ * Sent by C++ plugins to notify data ready in shared memory
+ */
+message SharedMemoryNotification {
+  string memory_name = 1;         // Shared memory region name
+  int64 size = 2;                 // Data size in bytes
+  string data_type = 3;           // Data type hint
+  map<string, string> metadata = 4; // Additional metadata
+}
+
+/**
+ * Shared memory response
+ * Acknowledgment of shared memory access
+ */
+message SharedMemoryResponse {
+  bool success = 1;               // Access success status
+  string message = 2;             // Error message if failed
+}
+
+// ========== Plugin Configuration ==========
+
+/**
+ * Plugin configuration update
+ * Sent by ClassTop when plugin config changes
+ */
+message PluginConfigUpdate {
+  string key = 1;                 // Configuration key
+  string value = 2;               // New configuration value
+  string value_type = 3;          // Value type hint (string/int/bool/json)
+}
+
+/**
+ * Plugin metadata
+ */
+message PluginMetadata {
+  string id = 1;                  // Plugin ID
+  string name = 2;                // Plugin name
+  string version = 3;             // Plugin version
+  string author = 4;              // Plugin author
+  string description = 5;         // Plugin description
+  string homepage = 6;            // Plugin homepage URL
+  string language = 7;            // Plugin language (python/cpp)
+  repeated string permissions = 8; // Required permissions
+}
+
+// ========== gRPC Service Definition ==========
+
+/**
+ * ClassTop Plugin Service
+ * Main gRPC service for plugin communication
+ */
+service ClassTopPluginService {
+  // Register plugin
+  rpc Register(PluginRegisterRequest) returns (PluginRegisterResponse);
+
+  // Call ClassTop API
+  rpc CallApi(PluginApiRequest) returns (PluginApiResponse);
+
+  // Subscribe to event stream
+  rpc SubscribeEvents(stream PluginEventAck) returns (stream PluginEvent);
+
+  // Lifecycle management
+  rpc Lifecycle(PluginLifecycleRequest) returns (PluginLifecycleResponse);
+
+  // Notify shared memory ready (C++ plugins)
+  rpc NotifySharedMemory(SharedMemoryNotification) returns (SharedMemoryResponse);
+
+  // Configuration updates
+  rpc ConfigUpdate(PluginConfigUpdate) returns (PluginLifecycleResponse);
+}

@@ -1,0 +1,17 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# Find required dependencies
+find_dependency(Protobuf REQUIRED)
+
+# Try to find gRPC
+find_dependency(gRPC CONFIG QUIET)
+if(NOT gRPC_FOUND)
+    find_dependency(gRPC MODULE QUIET)
+endif()
+
+# Include targets
+include("${CMAKE_CURRENT_LIST_DIR}/ClassTopSDKTargets.cmake")
+
+check_required_components(ClassTopSDK)

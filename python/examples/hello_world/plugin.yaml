@@ -1,0 +1,18 @@
+metadata:
+  id: "com.classtop.example.helloworld"
+  name: "Hello World"
+  version: "1.0.0"
+  author: "ClassTop Development Team"
+  description: "A simple Hello World plugin demonstrating basic plugin functionality"
+  homepage: "https://github.com/Zixiao-System/Classtop-SDK"
+  language: "python"
+
+dependencies:
+  classtop_version: ">=2.0.0"
+  python_packages:
+    - classtop-sdk>=1.0.0
+
+permissions:
+  - read:courses
+  - read:schedules
+  - emit:events
